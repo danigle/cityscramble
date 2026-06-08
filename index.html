@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<meta name ="Inspired by https://www.tripgeo.com/scrambledmaps">
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Scramble | Map Recon</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="app-container">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-inner">
+            <div class="logo-area">
+                <div class="logo-mark">◈</div>
+                <div>
+                    <h1 class="logo-title">SCRAMBLE</h1>
+                    <p class="logo-sub">Map Intelligence</p>
+                </div>
+            </div>
+
+            <div class="controls">
+                <div class="input-group">
+                    <label for="regionSelect">Region</label>
+                    <select id="regionSelect">
+                        <option value="">Loading...</option>
+                    </select>
+                </div>
+
+                <div class="input-group">
+                    <label for="areaSelect" id="areaLabel">State / Province</label>
+                    <select id="areaSelect" disabled>
+                        <option value="">Select Region First</option>
+                    </select>
+                </div>
+
+                <div class="input-group">
+                    <label for="citySelect">Target City</label>
+                    <select id="citySelect" disabled>
+                        <option value="">Select Area First</option>
+                    </select>
+                </div>
+
+                <div class="input-group">
+                    <label for="gridSizeInput">
+                        Grid Density
+                        <span class="grid-badge" id="gridVal">5×5</span>
+                    </label>
+                    <input type="range" id="gridSizeInput" value="5" min="3" max="15" step="1">
+                    <div class="grid-labels">
+                        <span>Easy (3)</span>
+                        <span>Hard (15)</span>
+                    </div>
+                </div>
+
+                <button id="startBtn" disabled class="btn-primary">▶ Start Mission</button>
+                <div id="cacheStatus" class="cache-status"></div>
+            </div>
+
+            <div class="stats-row">
+                <div class="stat-box">
+                    <span class="stat-value" id="movesValue">0</span>
+                    <span class="stat-label">Moves</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-value" id="puzzleProgressText">0%</span>
+                    <span class="stat-label">Integrity</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-value" id="bestMovesValue">—</span>
+                    <span class="stat-label">Best</span>
+                </div>
+            </div>
+
+            <div class="campaign-card">
+                <div class="campaign-header">
+                    <span class="campaign-label">Area Mastery</span>
+                    <span class="campaign-pct" id="stateProgressText">0%</span>
+                </div>
+                <div class="progress-track">
+                    <div id="progressFill" class="progress-fill" style="width:0%"></div>
+                </div>
+                <p class="sub-text" id="cityCountText">0 of 0 objectives cleared</p>
+            </div>
+
+            <div class="sidebar-actions">
+                <button id="exportBtn" class="btn-secondary" title="Export all progress as JSON backup">⬇ Export Progress</button>
+                <label class="btn-secondary import-label" title="Restore from a JSON backup">
+                    ⬆ Import Progress
+                    <input type="file" id="importFile" accept=".json" style="display:none">
+                </label>
+                <button id="debugSolveBtn" class="btn-ghost">⚡ Auto-Solve</button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- MAIN STAGE -->
+    <main class="game-stage">
+        <button id="sidebarToggle" class="toggle-btn" title="Toggle Menu" aria-label="Toggle sidebar">◀</button>
+
+        <div id="gameWrapper">
+            <div id="puzzleBoard">
+                <div id="ghostCell" class="ghost-cell hidden"></div>
+            </div>
+
+            <!-- Win Overlay -->
+            <div id="winOverlay" class="win-overlay hidden">
+                <div class="win-card">
+                    <div class="win-icon">✦</div>
+                    <h2 class="win-title">Objective Cleared</h2>
+                    <p class="win-city" id="citySolvedName">City Name</p>
+                    <div class="win-stats">
+                        <div class="win-stat">
+                            <span class="win-stat-value" id="finalMoves">0</span>
+                            <span class="win-stat-label">Moves</span>
+                        </div>
+                        <div class="win-stat">
+                            <span class="win-stat-value" id="finalBest">—</span>
+                            <span class="win-stat-label">Personal Best</span>
+                        </div>
+                    </div>
+                    <div id="newBestBanner" class="new-best hidden">🏆 New Personal Best!</div>
+                    <button id="nextCityBtn" class="btn-primary">Next Objective →</button>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
