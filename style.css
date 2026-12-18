@@ -255,30 +255,6 @@ input[type="range"]::-moz-range-track {
     transform: none;
 }
 
-.btn-secondary {
-    flex: 1;
-    padding: 0.6rem 0.5rem;
-    background: transparent;
-    border: 1px solid var(--border-bright);
-    border-radius: var(--radius);
-    color: var(--text-dim);
-    font-size: 0.7rem;
-    font-family: 'DM Sans', sans-serif;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    text-align: center;
-    display: block;
-    line-height: 1.4;
-}
-
-.btn-secondary:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-    background: var(--accent-glow);
-}
-
-.import-label { cursor: pointer; }
-
 .btn-ghost {
     width: 100%;
     padding: 0.6rem;
