@@ -7,7 +7,8 @@
    ============================================================ */
 
 // ── CONFIG ──────────────────────────────────────────────────
-const API_KEY        = "e45f25fc0c2f464b9f622d6a82b3898b";
+// Key is injected at deploy time into config.js (see README). Never commit it.
+const API_KEY        = window.SCRAMBLE_CONFIG?.GEOAPIFY_API_KEY ?? "";
 const MAP_W          = 1600;
 const MAP_H          = 1640;          // fetch taller so canvas crop has room to cut attribution
 const MAP_CROP_H     = 1600;          // actual square we keep after cropping — attribution lives below this
@@ -251,6 +252,7 @@ async function resolveMap(city, area, region) {
 
     // Helper: fetch geocode + map image, build a fresh cache record
     async function fetchFresh() {
+        if (!API_KEY) throw new Error("Missing Geoapify API key: create config.js (see README)");
         const query   = encodeURIComponent(`${city}, ${area}, ${region}`);
         const geoResp = await fetch(
             `https://api.geoapify.com/v1/geocode/search?text=${query}&apiKey=${API_KEY}`
