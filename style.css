@@ -255,21 +255,6 @@ input[type="range"]::-moz-range-track {
     transform: none;
 }
 
-.btn-ghost {
-    width: 100%;
-    padding: 0.6rem;
-    background: transparent;
-    border: 1px dashed rgba(245, 166, 35, 0.3);
-    border-radius: var(--radius);
-    color: var(--warn);
-    font-size: 0.7rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    opacity: 0.7;
-}
-
-.btn-ghost:hover { opacity: 1; background: rgba(245,166,35,0.05); }
-
 /* ── Stats ── */
 .stats-row {
     display: grid;
@@ -350,21 +335,6 @@ input[type="range"]::-moz-range-track {
     font-size: 0.65rem;
     color: var(--text-dim);
     margin-top: 0.5rem;
-}
-
-/* ── Sidebar Actions ── */
-.sidebar-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    margin-top: auto;
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--border);
-}
-
-.sidebar-actions .btn-row {
-    display: flex;
-    gap: 0.5rem;
 }
 
 /* ── Toggle Button ── */
