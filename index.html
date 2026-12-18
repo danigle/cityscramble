@@ -4,7 +4,44 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Scramble | Map Recon</title>
+    <title>City Scramble – Map Jigsaw Puzzle Game for 725 US Cities</title>
+    <meta name="description" content="Free map jigsaw puzzle: unscramble real street maps of 725 US cities across all 50 states. Pick a city, choose 3×3 to 15×15, and drag the tiles back into place.">
+    <link rel="canonical" href="https://scramble.dackie.com/">
+    <meta name="theme-color" content="#080d14">
+
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="assets/favicon-48.png" type="image/png" sizes="48x48">
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+
+    <!-- Link previews (iMessage, Slack, Facebook, X, Reddit…) -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="City Scramble">
+    <meta property="og:title" content="City Scramble – Unscramble real city maps">
+    <meta property="og:description" content="A free map jigsaw puzzle. 725 US cities across all 50 states.">
+    <meta property="og:url" content="https://scramble.dackie.com/">
+    <meta property="og:image" content="https://scramble.dackie.com/assets/og-image.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="A scrambled San Francisco street map puzzle">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "City Scramble",
+        "url": "https://scramble.dackie.com/",
+        "image": "https://scramble.dackie.com/assets/og-image.jpg",
+        "description": "Free map jigsaw puzzle: unscramble real street maps of 725 US cities across all 50 states. Pick a city, choose 3×3 to 15×15, and drag the tiles back into place.",
+        "genre": ["Puzzle", "Geography"],
+        "gamePlatform": "Web browser",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Any",
+        "inLanguage": "en",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    }
+    </script>
     <link rel="stylesheet" href="style.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -97,7 +134,21 @@
         <button id="sidebarToggle" class="toggle-btn" title="Toggle Menu" aria-label="Toggle sidebar">◀</button>
 
         <div id="gameWrapper">
-            <div id="puzzleBoard"></div>
+            <div id="puzzleBoard">
+                <!-- Shown until the first game starts (buildBoard replaces it). Also what search engines read. -->
+                <section class="intro">
+                    <h2>Unscramble real city maps</h2>
+                    <p>City Scramble is a free map jigsaw puzzle. Pick any of 725 US cities across all 50 states, and the street map gets cut into tiles and shuffled. Drag them back into place to rebuild the city.</p>
+                    <h3>How to play</h3>
+                    <ol>
+                        <li><strong>Pick a city</strong>: choose a state and city in the menu.</li>
+                        <li><strong>Choose a grid</strong> from 3×3 (easy) to 15×15 (hard).</li>
+                        <li><strong>Drag a tile onto another</strong> to swap them. Tiles lock green when they're in the right spot; the center tile starts locked as your anchor.</li>
+                        <li><strong>Beat your best</strong>: fewer moves is better. Clear every city in a state to master it.</li>
+                    </ol>
+                    <p class="intro-note">Works on desktop and phone. Your progress saves in this browser.</p>
+                </section>
+            </div>
 
             <p class="map-attribution">
                 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
