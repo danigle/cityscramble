@@ -11,7 +11,7 @@
 const API_KEY        = window.SCRAMBLE_CONFIG?.GEOAPIFY_API_KEY ?? "";
 const MAP_W          = 1600;
 const MAP_H          = 1640;          // fetch taller so canvas crop has room to cut attribution
-const MAP_CROP_H     = 1600;          // actual square we keep after cropping — attribution lives below this
+const MAP_CROP_H     = 1600;          // square we keep; the credit is shown under the board instead (index.html)
 const ZOOM           = 16;
 const MAP_STYLE      = "osm-carto";
 
@@ -101,21 +101,27 @@ let lastTouchY   = 0;
 // Active object URLs for the current session — revoked on next startGame
 let activeBlobUrl = null;
 
+// place|grid of the board currently on screen (null = none)
+let activeGame = null;
+
 const EL = {};
 
 // ── STORAGE KEYS ─────────────────────────────────────────────
 const KEY_SOLVED  = "scramble_v2_solved";
 const KEY_BESTS   = "scramble_v2_bests";
 const KEY_UI      = "scramble_v2_ui";
-const KEY_SESSION = (city, gs) => `scramble_v2_session_${city}_${gs}`;
-const BEST_KEY    = (city, gs) => `${city}|${gs}`;
+// Many US city names repeat across states (Portland ME/OR, 5× Springfield…),
+// so every per-city key includes region and area.
+const placeKey    = () => `${currentRegion}|${currentArea}|${currentCity}`;
+const KEY_SESSION = (gs) => `scramble_v3_session_${placeKey()}_${gs}`;
+const BEST_KEY    = (gs) => `${placeKey()}|${gs}`;
 
 // ── INDEXEDDB MAP CACHE ───────────────────────────────────────
-// DB: "ScrambleMapCache"  Store: "maps"  Key: city name (string)
-// Record: { city, lat, lon, blob, fetchedAt, schemaVer, lastUsed }
+// DB: "ScrambleMapCache"  Store: "maps"  Key: "region|area|city"
+// Record: { key, lat, lon, blob, fetchedAt, schemaVer, lastUsed }
 
 const IDB_NAME    = "ScrambleMapCache";
-const IDB_VER     = 1;
+const IDB_VER     = 2;   // v2: keyed by place, not bare city name
 const IDB_STORE   = "maps";
 
 let _db = null;  // module-level DB handle — opened once
@@ -125,23 +131,23 @@ function openDB() {
     return new Promise((resolve, reject) => {
         const req = indexedDB.open(IDB_NAME, IDB_VER);
         req.onupgradeneeded = ({ target }) => {
-            const db    = target.result;
-            if (!db.objectStoreNames.contains(IDB_STORE)) {
-                const store = db.createObjectStore(IDB_STORE, { keyPath: "city" });
-                store.createIndex("lastUsed", "lastUsed", { unique: false });
-            }
+            const db = target.result;
+            // v1 keyed maps by bare city name, so same-name cities shared one map. Start clean.
+            if (db.objectStoreNames.contains(IDB_STORE)) db.deleteObjectStore(IDB_STORE);
+            const store = db.createObjectStore(IDB_STORE, { keyPath: "key" });
+            store.createIndex("lastUsed", "lastUsed", { unique: false });
         };
         req.onsuccess  = ({ target }) => { _db = target.result; resolve(_db); };
         req.onerror    = ({ target }) => reject(target.error);
     });
 }
 
-async function cacheGet(city) {
+async function cacheGet(key) {
     try {
         const db  = await openDB();
         return await new Promise((resolve, reject) => {
             const tx  = db.transaction(IDB_STORE, "readonly");
-            const req = tx.objectStore(IDB_STORE).get(city);
+            const req = tx.objectStore(IDB_STORE).get(key);
             req.onsuccess = ({ target }) => resolve(target.result ?? null);
             req.onerror   = ({ target }) => reject(target.error);
         });
@@ -167,13 +173,13 @@ async function cachePut(record) {
     }
 }
 
-async function cacheTouch(city) {
+async function cacheTouch(key) {
     // Update lastUsed without touching the blob — keeps LRU fresh
     try {
         const db  = await openDB();
         const existing = await new Promise((resolve, reject) => {
             const tx  = db.transaction(IDB_STORE, "readonly");
-            const req = tx.objectStore(IDB_STORE).get(city);
+            const req = tx.objectStore(IDB_STORE).get(key);
             req.onsuccess = ({ target }) => resolve(target.result ?? null);
             req.onerror   = ({ target }) => reject(target.error);
         });
@@ -206,7 +212,7 @@ async function evictLRU(db) {
     const toDelete = all.slice(0, all.length - CACHE_MAX_ENTRIES);
     const tx       = db.transaction(IDB_STORE, "readwrite");
     const store    = tx.objectStore(IDB_STORE);
-    toDelete.forEach(rec => store.delete(rec.city));
+    toDelete.forEach(rec => store.delete(rec.key));
 }
 
 // ── CANVAS CROP — removes attribution strip from fetched map image ────────────
@@ -247,7 +253,8 @@ function cropBlob(sourceBlob) {
 //   5. Cache hit, expired (>1yr)→ fetch fresh, overwrite cache, return new blob URL
 //
 async function resolveMap(city, area, region) {
-    const entry = await cacheGet(city);
+    const key   = `${region}|${area}|${city}`;
+    const entry = await cacheGet(key);
     const now   = Date.now();
 
     // Helper: fetch geocode + map image, build a fresh cache record
@@ -279,7 +286,7 @@ async function resolveMap(city, area, region) {
     // No entry, or schema version mismatch (force-expiry)
     if (!entry || entry.schemaVer !== CACHE_SCHEMA_VER) {
         const { lat, lon, blob } = await fetchFresh();
-        await cachePut({ city, lat, lon, blob, fetchedAt: now, schemaVer: CACHE_SCHEMA_VER, lastUsed: now });
+        await cachePut({ key, lat, lon, blob, fetchedAt: now, schemaVer: CACHE_SCHEMA_VER, lastUsed: now });
         return { blobUrl: URL.createObjectURL(blob), lat, lon };
     }
 
@@ -287,17 +294,17 @@ async function resolveMap(city, area, region) {
 
     // Fresh — use immediately, no network call
     if (age < CACHE_FRESH_MS) {
-        cacheTouch(city);  // async, don't await
+        cacheTouch(key);  // async, don't await
         return blobToUrl(entry);
     }
 
     // Stale — use immediately AND silently refresh in background
     if (age < CACHE_STALE_MS) {
-        cacheTouch(city);
+        cacheTouch(key);
         const result = blobToUrl(entry);
         // Background revalidation — doesn't block game start
         fetchFresh().then(({ lat, lon, blob }) => {
-            cachePut({ city, lat, lon, blob, fetchedAt: Date.now(), schemaVer: CACHE_SCHEMA_VER, lastUsed: Date.now() });
+            cachePut({ key, lat, lon, blob, fetchedAt: Date.now(), schemaVer: CACHE_SCHEMA_VER, lastUsed: Date.now() });
             console.log(`[cache] Background refresh complete: ${city}`);
         }).catch(e => console.warn(`[cache] Background refresh failed for ${city}:`, e));
         return result;
@@ -305,7 +312,7 @@ async function resolveMap(city, area, region) {
 
     // Expired — fetch fresh and block on it (user waits, but it's been >1 year)
     const { lat, lon, blob } = await fetchFresh();
-    await cachePut({ city, lat, lon, blob, fetchedAt: now, schemaVer: CACHE_SCHEMA_VER, lastUsed: now });
+    await cachePut({ key, lat, lon, blob, fetchedAt: now, schemaVer: CACHE_SCHEMA_VER, lastUsed: now });
     return { blobUrl: URL.createObjectURL(blob), lat, lon };
 }
 
@@ -318,6 +325,28 @@ function buildMapUrl(lon, lat) {
 function loadAllProgress() {
     try { solvedData    = JSON.parse(localStorage.getItem(KEY_SOLVED) ?? "{}"); } catch { solvedData = {}; }
     try { personalBests = JSON.parse(localStorage.getItem(KEY_BESTS)  ?? "{}"); } catch { personalBests = {}; }
+}
+
+// One-time migration of v2 bests ("city|gs") to "region|area|city|gs".
+// Ambiguous names (solved in more than one state at that size) are dropped.
+function migrateBests() {
+    let changed = false;
+    for (const [k, moves] of Object.entries(personalBests)) {
+        const parts = k.split("|");
+        if (parts.length !== 2) continue;
+        const [city, gs] = parts;
+        const matches = [];
+        for (const [region, areas] of Object.entries(solvedData))
+            for (const [area, cities] of Object.entries(areas))
+                if (cities[city]?.includes(Number(gs))) matches.push(`${region}|${area}|${city}|${gs}`);
+        if (matches.length === 1) personalBests[matches[0]] ??= moves;
+        delete personalBests[k];
+        changed = true;
+    }
+    Object.keys(localStorage)
+        .filter(k => k.startsWith("scramble_v2_session_"))
+        .forEach(k => localStorage.removeItem(k));
+    if (changed) saveAllProgress();
 }
 
 function saveAllProgress() {
@@ -336,12 +365,12 @@ function isSolved(city) {
     return !!solvedData[currentRegion]?.[currentArea]?.[city];
 }
 
-function getBest(city, gs) {
-    return personalBests[BEST_KEY(city, gs)] ?? null;
+function getBest(gs) {
+    return personalBests[BEST_KEY(gs)] ?? null;
 }
 
-function updateBest(city, gs, moves) {
-    const key  = BEST_KEY(city, gs);
+function updateBest(gs, moves) {
+    const key  = BEST_KEY(gs);
     const prev = personalBests[key];
     if (prev == null || moves < prev) {
         personalBests[key] = moves;
@@ -355,12 +384,12 @@ function updateBest(city, gs, moves) {
 function saveSession() {
     if (!currentCity || pieces.length === 0) return;
     const positions = pieces.map(p => ({ currX: p.currX, currY: p.currY, isLocked: p.isLocked }));
-    localStorage.setItem(KEY_SESSION(currentCity, gridSize),
+    localStorage.setItem(KEY_SESSION(gridSize),
         JSON.stringify({ gridSize, moveCount, positions }));
 }
 
 function clearSession() {
-    localStorage.removeItem(KEY_SESSION(currentCity, gridSize));
+    localStorage.removeItem(KEY_SESSION(gridSize));
 }
 
 // ── UI STATE ─────────────────────────────────────────────────
@@ -394,13 +423,13 @@ function restoreUIState() {
             currentCity = city;
             EL.citySelect.value    = city;
             EL.citySelect.disabled = false;
-            EL.startBtn.disabled   = false;
         }
         if (gs) {
             EL.gridSlider.value    = gs;
             EL.gridVal.textContent = `${gs}×${gs}`;
         }
         updateBestDisplay();
+        updateStartBtn();
     } catch { /* corrupt — skip silently */ }
 }
 
@@ -432,6 +461,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     loadAllProgress();
+    migrateBests();
     openDB().catch(e => console.warn("IndexedDB unavailable — maps won't be cached:", e));
     initSidebar();
     initDropdowns();
@@ -440,30 +470,32 @@ document.addEventListener("DOMContentLoaded", () => {
     restoreUIState();
 });
 
+// Measure the actual stage width and write it as a CSS variable, so
+// #gameWrapper always has exact numbers. rAF lets layout settle first.
+function updateStageVar() {
+    requestAnimationFrame(() => {
+        const stageEl = document.querySelector(".game-stage");
+        if (stageEl) {
+            const w = stageEl.getBoundingClientRect().width;
+            document.documentElement.style.setProperty("--stage-w", `${w}px`);
+        }
+    });
+}
+
 function initSidebar() {
-    // Measure the actual stage width and write it as a CSS variable.
-    // Called on load and every toggle so #gameWrapper always has exact numbers.
-    function updateStageVar() {
-        // Use requestAnimationFrame so the sidebar transition has started
-        // and the browser has recalculated layout before we measure.
-        requestAnimationFrame(() => {
-            const stageEl = document.querySelector(".game-stage");
-            if (stageEl) {
-                const w = stageEl.getBoundingClientRect().width;
-                document.documentElement.style.setProperty("--stage-w", `${w}px`);
-            }
-        });
-    }
-
-    EL.sidebarToggle.onclick = () => {
-        EL.sidebar.classList.toggle("collapsed");
-        EL.sidebarToggle.textContent = EL.sidebar.classList.contains("collapsed") ? "▶" : "◀";
-        updateStageVar();
-    };
-
-    // Set on load and whenever the window resizes
+    EL.sidebarToggle.onclick = () =>
+        setSidebarCollapsed(!EL.sidebar.classList.contains("collapsed"));
     updateStageVar();
     window.addEventListener("resize", updateStageVar);
+}
+
+const isMobile = () => window.matchMedia("(max-width: 640px)").matches;
+
+function setSidebarCollapsed(collapsed) {
+    EL.sidebar.classList.toggle("collapsed", collapsed);
+    EL.sidebarToggle.classList.toggle("collapsed", collapsed);
+    EL.sidebarToggle.textContent = collapsed ? "▶" : "◀";
+    updateStageVar();
 }
 
 function initDropdowns() {
@@ -479,7 +511,7 @@ function initDropdowns() {
         currentArea = currentCity = "";
         populateAreaDropdown();
         resetCityDropdown();
-        EL.startBtn.disabled = true;
+        updateStartBtn();
         updateAreaProgress();
         saveUIState();
     };
@@ -488,28 +520,45 @@ function initDropdowns() {
         currentArea = target.value;
         currentCity = "";
         populateCityDropdown();
-        EL.startBtn.disabled = true;
+        updateStartBtn();
         updateAreaProgress();
         saveUIState();
     };
 
     EL.citySelect.onchange = ({ target }) => {
         currentCity = target.value;
-        EL.startBtn.disabled = !currentCity;
+        updateStartBtn();
         updateBestDisplay();
         saveUIState();
     };
 
     EL.gridSlider.oninput = ({ target }) => {
         EL.gridVal.textContent = `${target.value}×${target.value}`;
+        updateStartBtn();
         updateBestDisplay();
         saveUIState();
     };
 }
 
 function initButtons() {
-    EL.startBtn.onclick   = () => startGame(true);
+    // Same board already on screen → Reset; otherwise Start/Resume (keeps saved progress)
+    EL.startBtn.onclick    = () => startGame(isBoardActive());
     EL.nextCityBtn.onclick = nextCity;
+}
+
+function isBoardActive() {
+    return activeGame === `${placeKey()}|${EL.gridSlider.value}`;
+}
+
+function hasSavedSession() {
+    return !!currentCity && localStorage.getItem(KEY_SESSION(parseInt(EL.gridSlider.value))) !== null;
+}
+
+function updateStartBtn() {
+    EL.startBtn.disabled    = !currentCity;
+    EL.startBtn.textContent = isBoardActive()   ? "↺ Reset Mission"
+                            : hasSavedSession() ? "▶ Resume Mission"
+                            :                     "▶ Start Mission";
 }
 
 function initResizeObserver() {
@@ -580,7 +629,7 @@ function updateAreaProgress() {
 
 function updateBestDisplay() {
     const gs   = parseInt(EL.gridSlider.value);
-    const best = currentCity ? getBest(currentCity, gs) : null;
+    const best = currentCity ? getBest(gs) : null;
     EL.bestMovesValue.textContent = best ?? "—";
 }
 
@@ -618,7 +667,7 @@ async function startGame(forceReset = false) {
 
     try {
         // Determine cache status for UI indicator BEFORE resolveMap
-        const existingEntry = await cacheGet(currentCity);
+        const existingEntry = await cacheGet(placeKey());
         const now           = Date.now();
         if (!existingEntry || existingEntry.schemaVer !== CACHE_SCHEMA_VER) {
             setCacheStatus("fetching");
@@ -634,7 +683,7 @@ async function startGame(forceReset = false) {
         activeBlobUrl = blobUrl;
 
         // Update indicator now that we have the map
-        const afterEntry = await cacheGet(currentCity);
+        const afterEntry = await cacheGet(placeKey());
         if (afterEntry && Date.now() - afterEntry.fetchedAt < CACHE_FRESH_MS) {
             setCacheStatus("fresh");
         }
@@ -647,10 +696,12 @@ async function startGame(forceReset = false) {
             clearSession();
         } else {
             try {
-                const raw = localStorage.getItem(KEY_SESSION(currentCity, gridSize));
+                const raw = localStorage.getItem(KEY_SESSION(gridSize));
                 session   = raw ? JSON.parse(raw) : null;
             } catch { session = null; }
         }
+
+        if (session?.positions?.length !== gridSize * gridSize) session = null;
 
         moveCount   = session?.moveCount ?? 0;
         lockedCount = 0;
@@ -700,8 +751,9 @@ async function startGame(forceReset = false) {
             shufflePieces();
         }
 
-        EL.startBtn.textContent = "↺ Reset Mission";
-        EL.startBtn.disabled    = false;
+        activeGame = `${placeKey()}|${gridSize}`;
+        updateStartBtn();
+        if (isMobile()) setSidebarCollapsed(true);   // show the board on phones
         updatePuzzleProgress();
         updateBestDisplay();
 
@@ -709,8 +761,7 @@ async function startGame(forceReset = false) {
         console.error(err);
         setCacheStatus("");
         alert(`Satellite uplink failed: ${err.message}\nCheck your connection and try again.`);
-        EL.startBtn.textContent = "▶ Start Mission";
-        EL.startBtn.disabled    = false;
+        updateStartBtn();
     }
 }
 
@@ -913,8 +964,8 @@ function showWin() {
         populateCityDropdown();
         populateAreaDropdown();
 
-        const isNewBest = updateBest(currentCity, gridSize, moveCount);
-        const best      = getBest(currentCity, gridSize);
+        const isNewBest = updateBest(gridSize, moveCount);
+        const best      = getBest(gridSize);
 
         EL.finalMoves.textContent     = moveCount;
         EL.finalBest.textContent      = best ?? moveCount;
@@ -938,7 +989,8 @@ function nextCity() {
         currentCity = nextUnsolved;
         EL.citySelect.value = currentCity;
         saveUIState();
-        startGame(true);
+        updateBestDisplay();
+        startGame(false);
     } else {
         EL.winOverlay.classList.add("hidden");
         alert(`All cities in ${currentArea} cleared! Choose a new area.`);

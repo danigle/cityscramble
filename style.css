@@ -428,6 +428,20 @@ input[type="range"]::-moz-range-track {
         inset 0 1px 0 rgba(255,255,255,0.05);
 }
 
+/* Required map credit (OSM ODbL + Geoapify). The image's own strip is
+   cropped off for a clean square, so the credit lives just under the board. */
+.map-attribution {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 4px;
+    font-size: 0.6rem;
+    color: var(--text-dim);
+    white-space: nowrap;
+}
+
+.map-attribution a { color: inherit; }
+.map-attribution a:hover { color: var(--accent); }
+
 /* ── Pieces ── */
 .piece {
     position: absolute;
@@ -650,10 +664,17 @@ input[type="range"]::-moz-range-track {
         width: min(var(--stage-w, 96vw), calc(100vh - 3.5rem));
     }
 
+    /* Sidebar overlays the board on phones, so the toggle floats above it:
+       just right of the open sidebar, or in the corner once collapsed. */
     .toggle-btn {
+        position: fixed;
+        z-index: 300;
         top: 0.5rem;
-        left: 0.5rem;
+        left: min(calc(var(--sidebar-w) + 0.5rem), calc(100vw - 48px));
+        transition: left var(--transition), background 0.2s ease, transform 0.2s ease;
     }
+
+    .toggle-btn.collapsed { left: 0.5rem; }
 }
 
 /* Very small screens */
