@@ -15,3 +15,7 @@ The key is **not** stored in the repo.
 > A browser app can't truly hide its key: it ships to every visitor.
 > In the [Geoapify dashboard](https://myprojects.geoapify.com/), limit the key to your Pages origin
 > (`https://<user>.github.io`) and `localhost`.
+
+## Adding places
+
+Cities live in `cities.js` as `{ "Region": { "Area": ["City", ...] } }`. Add a region by adding a key.

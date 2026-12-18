@@ -16,69 +16,10 @@ const ZOOM           = 16;
 const MAP_STYLE      = "osm-carto";
 
 // Cache config — tweak without touching anything else
-const CACHE_SCHEMA_VER  = 1;          // bumped: cached blobs must now be cropped square
+const CACHE_SCHEMA_VER  = 1;          // bump to force every cached map to re-download
 const CACHE_FRESH_MS    = 180 * 24 * 60 * 60 * 1000;   // 6 months — serve fresh, no revalidate
 const CACHE_STALE_MS    = 365 * 24 * 60 * 60 * 1000;   // 1 year  — serve stale, revalidate in bg
 const CACHE_MAX_ENTRIES = 200;        // LRU eviction ceiling
-
-// ── DATA MODEL ───────────────────────────────────────────────
-// Structure: { "Region Label": { "Area Label": ["City", ...] } }
-const GEO_DB = {
-    "United States": {
-        "Alabama":        ["Birmingham","Montgomery","Mobile","Huntsville","Tuscaloosa","Hoover","Dothan","Auburn","Decatur","Madison"],
-        "Alaska":         ["Anchorage","Fairbanks","Juneau","Sitka","Ketchikan"],
-        "Arizona":        ["Phoenix","Tucson","Mesa","Chandler","Scottsdale","Gilbert","Glendale","Tempe","Peoria","Surprise","Yuma","Avondale","Goodyear","Flagstaff","Buckeye"],
-        "Arkansas":       ["Little Rock","Fort Smith","Fayetteville","Springdale","Jonesboro","North Little Rock","Conway","Rogers","Pine Bluff","Bentonville"],
-        "California":     ["Chico","Los Angeles","San Diego","San Jose","San Francisco","Fresno","Sacramento","Long Beach","Oakland","Bakersfield","Anaheim","Riverside","Santa Ana","Stockton","Irvine","Chula Vista","Fremont","San Bernardino","Modesto","Fontana","Oxnard","Moreno Valley","Huntington Beach","Glendale","Santa Clarita","Garden Grove","Oceanside","Rancho Cucamonga","Santa Rosa","Ontario","Lancaster","Elk Grove","Corona","Palmdale","Salinas","Pomona","Hayward","Escondido","Torrance","Sunnyvale","Orange","Fullerton","Pasadena","Thousand Oaks","Visalia","Simi Valley","Concord","Roseville","Victorville","Santa Clara","Vallejo"],
-        "Colorado":       ["Denver","Colorado Springs","Aurora","Fort Collins","Lakewood","Thornton","Arvada","Westminster","Pueblo","Centennial","Boulder","Greeley","Longmont","Loveland","Grand Junction"],
-        "Connecticut":    ["Bridgeport","Stamford","New Haven","Hartford","Waterbury","Norwalk","Danbury","New Britain","Bristol","Meriden"],
-        "Delaware":       ["Wilmington","Dover","Newark","Middletown","Smyrna"],
-        "Florida":        ["Jacksonville","Miami","Tampa","Orlando","St. Petersburg","Hialeah","Tallahassee","Fort Lauderdale","Port St. Lucie","Cape Coral","Pembroke Pines","Hollywood","Miramar","Gainesville","Coral Springs","Miami Gardens","Clearwater","Palm Bay","Pompano Beach","West Palm Beach","Lakeland","Davie","Boca Raton","Sunrise","Plantation","Miami Beach","Largo","Deerfield Beach","Palm Coast","Melbourne","Boynton Beach","Lauderhill","Weston","Fort Myers","Kissimmee","Homestead","Tamarac","Delray Beach","Daytona Beach","North Miami"],
-        "Georgia":        ["Atlanta","Augusta","Columbus","Macon","Savannah","Athens","Sandy Springs","Roswell","Johns Creek","Albany","Warner Robins","Alpharetta","Marietta","Valdosta","Smyrna"],
-        "Hawaii":         ["Honolulu","Hilo","Kailua","Kapolei","Kaneohe","Waipahu","Pearl City","Waimalu"],
-        "Idaho":          ["Boise","Meridian","Nampa","Idaho Falls","Pocatello","Caldwell","Coeur d'Alene","Twin Falls"],
-        "Illinois":       ["Chicago","Aurora","Joliet","Naperville","Rockford","Springfield","Elgin","Peoria","Champaign","Waukegan","Cicero","Bloomington","Arlington Heights","Evanston","Decatur","Schaumburg","Bolingbrook","Palatine","Skokie","Des Plaines","Orland Park","Tinley Park","Oak Lawn","Berwyn","Mount Prospect"],
-        "Indiana":        ["Indianapolis","Fort Wayne","Evansville","South Bend","Carmel","Fishers","Bloomington","Hammond","Gary","Muncie","Lafayette","Terre Haute","Kokomo","Anderson","Noblesville"],
-        "Iowa":           ["Des Moines","Cedar Rapids","Davenport","Sioux City","Iowa City","Waterloo","Council Bluffs","Ames","West Des Moines","Dubuque"],
-        "Kansas":         ["Wichita","Overland Park","Kansas City","Olathe","Topeka","Lawrence","Shawnee","Manhattan","Lenexa","Salina"],
-        "Kentucky":       ["Louisville","Lexington","Bowling Green","Owensboro","Covington","Richmond","Georgetown","Florence","Hopkinsville","Nicholasville"],
-        "Louisiana":      ["New Orleans","Baton Rouge","Shreveport","Lafayette","Lake Charles","Kenner","Bossier City","Monroe","Alexandria","Houma"],
-        "Maine":          ["Portland","Lewiston","Bangor","South Portland","Auburn","Biddeford","Sanford","Augusta"],
-        "Maryland":       ["Baltimore","Frederick","Rockville","Gaithersburg","Bowie","Annapolis","Hagerstown","College Park","Salisbury","Laurel"],
-        "Massachusetts":  ["Boston","Worcester","Springfield","Cambridge","Lowell","Brockton","Quincy","Lynn","New Bedford","Fall River","Newton","Somerville","Lawrence","Framingham","Haverhill","Waltham","Malden","Brookline","Plymouth","Medford"],
-        "Michigan":       ["Detroit","Grand Rapids","Warren","Sterling Heights","Ann Arbor","Lansing","Flint","Dearborn","Livonia","Clinton Township","Canton","Westland","Troy","Farmington Hills","Macomb","Shelby","Kalamazoo","Wyoming","Southfield","Rochester Hills"],
-        "Minnesota":      ["Minneapolis","St. Paul","Rochester","Duluth","Bloomington","Brooklyn Park","Plymouth","St. Cloud","Eagan","Woodbury","Maple Grove","Eden Prairie","Coon Rapids","Burnsville","Blaine"],
-        "Mississippi":    ["Jackson","Gulfport","Southaven","Hattiesburg","Biloxi","Meridian","Tupelo","Greenville","Olive Branch","Horn Lake"],
-        "Missouri":       ["Kansas City","St. Louis","Springfield","Columbia","Independence","Lee's Summit","O'Fallon","St. Joseph","St. Charles","St. Peters","Blue Springs","Florissant","Joplin","Chesterfield","Jefferson City"],
-        "Montana":        ["Billings","Missoula","Great Falls","Bozeman","Butte","Helena","Kalispell"],
-        "Nebraska":       ["Omaha","Lincoln","Bellevue","Grand Island","Kearney","Fremont","Hastings","Norfolk"],
-        "Nevada":         ["Las Vegas","Henderson","Reno","North Las Vegas","Sparks","Carson City","Fernley"],
-        "New Hampshire":  ["Manchester","Nashua","Concord","Derry","Rochester","Salem","Dover","Merrimack"],
-        "New Jersey":     ["Newark","Jersey City","Paterson","Elizabeth","Edison","Woodbridge","Lakewood","Toms River","Hamilton","Trenton","Clifton","Camden","Brick","Cherry Hill","Passaic","Union City","Old Bridge","Gloucester","East Orange","Bayonne","Franklin","North Bergen","Vineland","Union","Piscataway"],
-        "New Mexico":     ["Albuquerque","Las Cruces","Rio Rancho","Santa Fe","Roswell","Farmington","Clovis","Hobbs"],
-        "New York":       ["New York City","Buffalo","Rochester","Yonkers","Syracuse","Albany","New Rochelle","Mount Vernon","Schenectady","Utica","White Plains","Hempstead","Troy","Niagara Falls","Binghamton","Freeport","Valley Stream","Long Beach","Spring Valley","Poughkeepsie","Ithaca","Elmira","Tonawanda","Jamestown","Newburgh"],
-        "North Carolina": ["Charlotte","Raleigh","Greensboro","Durham","Winston-Salem","Fayetteville","Cary","Wilmington","High Point","Concord","Greenville","Asheville","Gastonia","Jacksonville","Chapel Hill","Rocky Mount","Burlington","Wilson","Huntersville","Kannapolis"],
-        "North Dakota":   ["Fargo","Bismarck","Grand Forks","Minot","West Fargo"],
-        "Ohio":           ["Columbus","Cleveland","Cincinnati","Toledo","Akron","Dayton","Parma","Canton","Youngstown","Lorain","Hamilton","Springfield","Kettering","Elyria","Lakewood","Cuyahoga Falls","Euclid","Middletown","Newark","Mansfield","Mentor","Beavercreek","Cleveland Heights","Strongsville","Dublin"],
-        "Oklahoma":       ["Oklahoma City","Tulsa","Norman","Broken Arrow","Lawton","Edmond","Moore","Midwest City","Enid","Stillwater"],
-        "Oregon":         ["Portland","Salem","Eugene","Gresham","Hillsboro","Beaverton","Bend","Medford","Springfield","Corvallis","Albany","Tigard","Lake Oswego","Keizer"],
-        "Pennsylvania":   ["Philadelphia","Pittsburgh","Allentown","Erie","Reading","Scranton","Bethlehem","Lancaster","Harrisburg","Altoona","York","State College","Wilkes-Barre","Chester","Williamsport","Easton","Lebanon","Hazleton","New Castle","Johnstown"],
-        "Rhode Island":   ["Providence","Warwick","Cranston","Pawtucket","East Providence","Woonsocket","Coventry","Cumberland"],
-        "South Carolina": ["Columbia","Charleston","North Charleston","Mount Pleasant","Rock Hill","Greenville","Summerville","Sumter","Goose Creek","Hilton Head Island","Florence","Spartanburg","Myrtle Beach","Aiken"],
-        "South Dakota":   ["Sioux Falls","Rapid City","Aberdeen","Brookings","Watertown"],
-        "Tennessee":      ["Nashville","Memphis","Knoxville","Chattanooga","Clarksville","Murfreesboro","Franklin","Jackson","Johnson City","Bartlett","Hendersonville","Kingsport","Collierville","Smyrna","Cleveland"],
-        "Texas":          ["Houston","San Antonio","Dallas","Austin","Fort Worth","El Paso","Arlington","Corpus Christi","Plano","Laredo","Lubbock","Garland","Irving","Amarillo","Grand Prairie","Brownsville","McKinney","Frisco","Pasadena","Mesquite","Killeen","McAllen","Waco","Carrollton","Denton","Midland","Abilene","Beaumont","Round Rock","Odessa","Wichita Falls","Richardson","Lewisville","Tyler","College Station","Pearland","San Angelo","Allen","League City","Sugar Land","Longview","Edinburg","Mission","Bryan","Pharr","Temple","Missouri City","Flower Mound","Harlingen","North Richland Hills"],
-        "Utah":           ["Salt Lake City","West Valley City","Provo","West Jordan","Orem","Sandy","Ogden","St. George","Layton","Taylorsville","South Jordan","Lehi","Logan","Murray","Draper"],
-        "Vermont":        ["Burlington","South Burlington","Rutland","Essex","Colchester"],
-        "Virginia":       ["Virginia Beach","Norfolk","Chesapeake","Richmond","Newport News","Alexandria","Hampton","Roanoke","Portsmouth","Suffolk","Lynchburg","Harrisonburg","Charlottesville","Danville","Blacksburg"],
-        "Washington":     ["Seattle","Spokane","Tacoma","Vancouver","Bellevue","Kent","Everett","Renton","Yakima","Federal Way","Spokane Valley","Bellingham","Kennewick","Auburn","Pasco","Marysville","Lakewood","Redmond","Shoreline","Richland"],
-        "West Virginia":  ["Charleston","Huntington","Morgantown","Parkersburg","Wheeling","Weirton"],
-        "Wisconsin":      ["Milwaukee","Madison","Green Bay","Kenosha","Racine","Appleton","Waukesha","Eau Claire","Oshkosh","Janesville","West Allis","La Crosse","Sheboygan","Wauwatosa","Fond du Lac"],
-        "Wyoming":        ["Cheyenne","Casper","Laramie","Gillette","Rock Springs"]
-    }
-    // "United Kingdom": { "England": [...], "Scotland": [...] }
-    // "Canada":         { "Ontario": [...], "British Columbia": [...] }
-};
 
 // ── APP STATE ─────────────────────────────────────────────────
 let currentRegion = "";
@@ -95,8 +36,7 @@ let draggedPiece = null;
 let dragOffX     = 0;
 let dragOffY     = 0;
 let boardRect    = null;
-let lastTouchX   = 0;
-let lastTouchY   = 0;
+let gameId       = 0;   // bumps on every new board; guards the delayed win
 
 // Active object URLs for the current session — revoked on next startGame
 let activeBlobUrl = null;
@@ -124,7 +64,7 @@ const IDB_NAME    = "ScrambleMapCache";
 const IDB_VER     = 2;   // v2: keyed by place, not bare city name
 const IDB_STORE   = "maps";
 
-let _db = null;  // module-level DB handle — opened once
+let _db = null;  // opened once, reused
 
 function openDB() {
     if (_db) return Promise.resolve(_db);
@@ -137,83 +77,51 @@ function openDB() {
             const store = db.createObjectStore(IDB_STORE, { keyPath: "key" });
             store.createIndex("lastUsed", "lastUsed", { unique: false });
         };
-        req.onsuccess  = ({ target }) => { _db = target.result; resolve(_db); };
-        req.onerror    = ({ target }) => reject(target.error);
+        req.onsuccess = ({ target }) => resolve(_db = target.result);
+        req.onerror   = ({ target }) => reject(target.error);
     });
 }
 
-async function cacheGet(key) {
+// Run fn(store) in one transaction; resolves with the last request's result.
+// Cache failures are never fatal: they log and resolve null.
+async function idb(mode, fn) {
     try {
-        const db  = await openDB();
+        const db = await openDB();
         return await new Promise((resolve, reject) => {
-            const tx  = db.transaction(IDB_STORE, "readonly");
-            const req = tx.objectStore(IDB_STORE).get(key);
-            req.onsuccess = ({ target }) => resolve(target.result ?? null);
-            req.onerror   = ({ target }) => reject(target.error);
+            const tx  = db.transaction(IDB_STORE, mode);
+            const req = fn(tx.objectStore(IDB_STORE));
+            tx.oncomplete = () => resolve(req?.result ?? null);
+            tx.onerror    = () => reject(tx.error);
         });
     } catch (e) {
-        console.warn("IDB read failed:", e);
+        console.warn("Map cache:", e);
         return null;
     }
 }
 
+const cacheGet = (key) => idb("readonly", store => store.get(key));
+
 async function cachePut(record) {
-    try {
-        const db = await openDB();
-        await new Promise((resolve, reject) => {
-            const tx  = db.transaction(IDB_STORE, "readwrite");
-            const req = tx.objectStore(IDB_STORE).put(record);
-            req.onsuccess = resolve;
-            req.onerror   = ({ target }) => reject(target.error);
-        });
-        // After writing, enforce LRU ceiling
-        evictLRU(db).catch(e => console.warn("LRU eviction failed:", e));
-    } catch (e) {
-        console.warn("IDB write failed:", e);
-    }
+    await idb("readwrite", store => store.put(record));
+    evictLRU();
 }
 
-async function cacheTouch(key) {
-    // Update lastUsed without touching the blob — keeps LRU fresh
-    try {
-        const db  = await openDB();
-        const existing = await new Promise((resolve, reject) => {
-            const tx  = db.transaction(IDB_STORE, "readonly");
-            const req = tx.objectStore(IDB_STORE).get(key);
-            req.onsuccess = ({ target }) => resolve(target.result ?? null);
-            req.onerror   = ({ target }) => reject(target.error);
-        });
-        if (existing) {
-            existing.lastUsed = Date.now();
-            await new Promise((resolve, reject) => {
-                const tx  = db.transaction(IDB_STORE, "readwrite");
-                const req = tx.objectStore(IDB_STORE).put(existing);
-                req.onsuccess = resolve;
-                req.onerror   = ({ target }) => reject(target.error);
-            });
-        }
-    } catch (e) {
-        console.warn("IDB touch failed:", e);
-    }
-}
+// Bump lastUsed in place, inside a single transaction.
+const cacheTouch = (key) => idb("readwrite", store => {
+    const req = store.get(key);
+    req.onsuccess = () => {
+        if (req.result) store.put({ ...req.result, lastUsed: Date.now() });
+    };
+});
 
-async function evictLRU(db) {
-    // Count entries; if over ceiling, delete oldest by lastUsed
-    const all = await new Promise((resolve, reject) => {
-        const tx  = db.transaction(IDB_STORE, "readonly");
-        const req = tx.objectStore(IDB_STORE).index("lastUsed").getAll();
-        req.onsuccess = ({ target }) => resolve(target.result);
-        req.onerror   = ({ target }) => reject(target.error);
-    });
-    if (all.length <= CACHE_MAX_ENTRIES) return;
-
-    // Sort oldest-first and delete the excess
-    all.sort((a, b) => a.lastUsed - b.lastUsed);
-    const toDelete = all.slice(0, all.length - CACHE_MAX_ENTRIES);
-    const tx       = db.transaction(IDB_STORE, "readwrite");
-    const store    = tx.objectStore(IDB_STORE);
-    toDelete.forEach(rec => store.delete(rec.key));
-}
+// Keep at most CACHE_MAX_ENTRIES maps; drop the least recently used.
+const evictLRU = () => idb("readwrite", store => {
+    const req = store.index("lastUsed").getAllKeys();   // ascending = oldest first
+    req.onsuccess = () => {
+        req.result.slice(0, Math.max(0, req.result.length - CACHE_MAX_ENTRIES))
+            .forEach(key => store.delete(key));
+    };
+});
 
 // ── CANVAS CROP — removes attribution strip from fetched map image ────────────
 // Draws the full MAP_W×MAP_H image onto a MAP_W×MAP_CROP_H canvas,
@@ -242,78 +150,50 @@ function cropBlob(sourceBlob) {
 }
 
 // ── MAP RESOLUTION — the core caching logic ──────────────────
-//
-// Returns a { blobUrl, lat, lon } object.
-//
-// Decision tree:
-//   1. No cache entry           → fetch geocode + map, store, return blob URL
-//   2. Cache hit, wrong schema  → treat as miss (schema bump = force-expiry)
-//   3. Cache hit, fresh (<6mo)  → return blob URL immediately, touch lastUsed
-//   4. Cache hit, stale (6–12mo)→ return blob URL immediately, revalidate in background
-//   5. Cache hit, expired (>1yr)→ fetch fresh, overwrite cache, return new blob URL
-//
-async function resolveMap(city, area, region) {
-    const key   = `${region}|${area}|${city}`;
+// Returns a blob URL for the current place's map and reports progress via
+// setCacheStatus:
+//   no entry / old schema  → "fetching", fetch + store            → "fresh"
+//   fresh   (< 6 months)   → "cached",  no network
+//   stale   (6–12 months)  → "stale",   serve now, refresh in background
+//   expired (> 1 year)     → "fetching", fetch + store            → "fresh"
+async function resolveMap() {
+    const key   = placeKey();
     const entry = await cacheGet(key);
-    const now   = Date.now();
+    const age   = entry?.schemaVer === CACHE_SCHEMA_VER ? Date.now() - entry.fetchedAt : Infinity;
 
-    // Helper: fetch geocode + map image, build a fresh cache record
-    async function fetchFresh() {
-        if (!API_KEY) throw new Error("Missing Geoapify API key: create config.js (see README)");
-        const query   = encodeURIComponent(`${city}, ${area}, ${region}`);
-        const geoResp = await fetch(
-            `https://api.geoapify.com/v1/geocode/search?text=${query}&apiKey=${API_KEY}`
-        );
-        if (!geoResp.ok) throw new Error("Geocode request failed");
-        const geoJson = await geoResp.json();
-        if (!geoJson.features?.length) throw new Error(`No geocode results for "${city}"`);
-        const { lon, lat } = geoJson.features[0].properties;
-
-        const mapUrl  = buildMapUrl(lon, lat);
-        const mapResp = await fetch(mapUrl);
-        if (!mapResp.ok) throw new Error("Map image fetch failed");
-        const rawBlob  = await mapResp.blob();
-        const blob     = await cropBlob(rawBlob);  // strip attribution from bottom
-
-        return { lat, lon, blob };
-    }
-
-    // Helper: turn a DB blob record into a usable object URL
-    function blobToUrl(rec) {
-        return { blobUrl: URL.createObjectURL(rec.blob), lat: rec.lat, lon: rec.lon };
-    }
-
-    // No entry, or schema version mismatch (force-expiry)
-    if (!entry || entry.schemaVer !== CACHE_SCHEMA_VER) {
-        const { lat, lon, blob } = await fetchFresh();
-        await cachePut({ key, lat, lon, blob, fetchedAt: now, schemaVer: CACHE_SCHEMA_VER, lastUsed: now });
-        return { blobUrl: URL.createObjectURL(blob), lat, lon };
-    }
-
-    const age = now - entry.fetchedAt;
-
-    // Fresh — use immediately, no network call
     if (age < CACHE_FRESH_MS) {
-        cacheTouch(key);  // async, don't await
-        return blobToUrl(entry);
-    }
-
-    // Stale — use immediately AND silently refresh in background
-    if (age < CACHE_STALE_MS) {
+        setCacheStatus("cached");
         cacheTouch(key);
-        const result = blobToUrl(entry);
-        // Background revalidation — doesn't block game start
-        fetchFresh().then(({ lat, lon, blob }) => {
-            cachePut({ key, lat, lon, blob, fetchedAt: Date.now(), schemaVer: CACHE_SCHEMA_VER, lastUsed: Date.now() });
-            console.log(`[cache] Background refresh complete: ${city}`);
-        }).catch(e => console.warn(`[cache] Background refresh failed for ${city}:`, e));
-        return result;
+        return URL.createObjectURL(entry.blob);
     }
+    if (age < CACHE_STALE_MS) {
+        setCacheStatus("stale");
+        cacheTouch(key);
+        fetchAndStore(key).catch(e => console.warn("Background map refresh failed:", e));
+        return URL.createObjectURL(entry.blob);
+    }
+    setCacheStatus("fetching");
+    const blob = await fetchAndStore(key);
+    setCacheStatus("fresh");
+    return URL.createObjectURL(blob);
+}
 
-    // Expired — fetch fresh and block on it (user waits, but it's been >1 year)
-    const { lat, lon, blob } = await fetchFresh();
-    await cachePut({ key, lat, lon, blob, fetchedAt: now, schemaVer: CACHE_SCHEMA_VER, lastUsed: now });
-    return { blobUrl: URL.createObjectURL(blob), lat, lon };
+// Geocode the current place, fetch its map, crop it, cache it.
+async function fetchAndStore(key) {
+    if (!API_KEY) throw new Error("Missing Geoapify API key: create config.js (see README)");
+    const query   = encodeURIComponent(`${currentCity}, ${currentArea}, ${currentRegion}`);
+    const geoResp = await fetch(`https://api.geoapify.com/v1/geocode/search?text=${query}&apiKey=${API_KEY}`);
+    if (!geoResp.ok) throw new Error("Geocode request failed");
+    const { lon, lat } = (await geoResp.json()).features?.[0]?.properties ?? {};
+    if (lon == null) throw new Error(`No geocode results for "${currentCity}"`);
+
+    const mapResp = await fetch(buildMapUrl(lon, lat));
+    if (!mapResp.ok) throw new Error("Map image fetch failed");
+    const blob = await cropBlob(await mapResp.blob());
+
+    const now = Date.now();
+    await cachePut({ key, blob, lat, lon, fetchedAt: now, lastUsed: now, schemaVer: CACHE_SCHEMA_VER });
+    return blob;
 }
 
 function buildMapUrl(lon, lat) {
@@ -359,10 +239,6 @@ function markSolved(region, area, city, gs) {
     if (!solvedData[region][area][city].includes(gs))
         solvedData[region][area][city].push(gs);
     saveAllProgress();
-}
-
-function isSolved(city) {
-    return !!solvedData[currentRegion]?.[currentArea]?.[city];
 }
 
 function getBest(gs) {
@@ -609,13 +485,6 @@ function populateCityDropdown() {
     if (currentCity) EL.citySelect.value = currentCity;
 }
 
-function refreshDropdownUI() {
-    populateAreaDropdown();
-    populateCityDropdown();
-    updateAreaProgress();
-    updateBestDisplay();
-}
-
 // ── PROGRESS UI ───────────────────────────────────────────────
 function updateAreaProgress() {
     if (!currentRegion || !currentArea) return;
@@ -658,94 +527,28 @@ function setCacheStatus(state) {
 async function startGame(forceReset = false) {
     EL.startBtn.textContent = "Uplinking…";
     EL.startBtn.disabled    = true;
-
-    // Revoke previous blob URL to free memory
-    if (activeBlobUrl) {
-        URL.revokeObjectURL(activeBlobUrl);
-        activeBlobUrl = null;
-    }
-
     try {
-        // Determine cache status for UI indicator BEFORE resolveMap
-        const existingEntry = await cacheGet(placeKey());
-        const now           = Date.now();
-        if (!existingEntry || existingEntry.schemaVer !== CACHE_SCHEMA_VER) {
-            setCacheStatus("fetching");
-        } else if (now - existingEntry.fetchedAt < CACHE_FRESH_MS) {
-            setCacheStatus("cached");
-        } else if (now - existingEntry.fetchedAt < CACHE_STALE_MS) {
-            setCacheStatus("stale");
-        } else {
-            setCacheStatus("fetching");
-        }
-
-        const { blobUrl } = await resolveMap(currentCity, currentArea, currentRegion);
+        const blobUrl = await resolveMap();
+        // Swap images only once the new map is ready, so a failed fetch keeps the current board intact
+        if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
         activeBlobUrl = blobUrl;
 
-        // Update indicator now that we have the map
-        const afterEntry = await cacheGet(placeKey());
-        if (afterEntry && Date.now() - afterEntry.fetchedAt < CACHE_FRESH_MS) {
-            setCacheStatus("fresh");
-        }
-
         gridSize = parseInt(EL.gridSlider.value);
+        if (forceReset) clearSession();
+        const session = forceReset ? null : loadSession();
 
-        // Load or discard session
-        let session = null;
-        if (forceReset) {
-            clearSession();
-        } else {
-            try {
-                const raw = localStorage.getItem(KEY_SESSION(gridSize));
-                session   = raw ? JSON.parse(raw) : null;
-            } catch { session = null; }
-        }
-
-        if (session?.positions?.length !== gridSize * gridSize) session = null;
-
+        gameId++;
         moveCount   = session?.moveCount ?? 0;
         lockedCount = 0;
         EL.movesValue.textContent = moveCount;
         EL.winOverlay.classList.remove("animating");
         EL.winOverlay.classList.add("hidden");
-        boardRect = null;
 
-        // Clear board
-        while (EL.puzzleBoard.firstChild) EL.puzzleBoard.removeChild(EL.puzzleBoard.firstChild);
-
-        const ghost     = document.createElement("div");
-        ghost.id        = "ghostCell";
-        ghost.className = "ghost-cell";
-        EL.puzzleBoard.appendChild(ghost);
-
-        pieces = [];
-        const pctSize  = 100 / gridSize;
-        const fragment = document.createDocumentFragment();
-
-        for (let i = 0; i < gridSize * gridSize; i++) {
-            const cx  = i % gridSize;
-            const cy  = Math.floor(i / gridSize);
-            const div = document.createElement("div");
-            div.className = "piece";
-            div.style.cssText =
-                `width:${pctSize}%;height:${pctSize}%;` +
-                `background-image:url(${blobUrl});` +
-                `background-size:${gridSize * 100}%;` +
-                `background-position:` +
-                `${(gridSize > 1 ? cx / (gridSize - 1) : 0) * 100}% ` +
-                `${(gridSize > 1 ? cy / (gridSize - 1) : 0) * 100}%;`;
-            const p = { el: div, cx, cy, currX: -1, currY: -1, isLocked: false };
-            div.addEventListener("mousedown",  (e) => onDragStart(e, p));
-            div.addEventListener("touchstart", (e) => onTouchStart(e, p), { passive: false });
-            pieces.push(p);
-            fragment.appendChild(div);
-        }
-        EL.puzzleBoard.appendChild(fragment);
-
+        buildBoard(blobUrl);
         if (session) {
-            session.positions.forEach((pos, idx) => {
-                placePiece(pieces[idx], pos.currX, pos.currY);
-                if (pos.isLocked) lockPiece(pieces[idx]);
+            session.positions.forEach((pos, i) => {
+                placePiece(pieces[i], pos.currX, pos.currY);
+                if (pos.isLocked) lockPiece(pieces[i]);
             });
         } else {
             shufflePieces();
@@ -756,13 +559,42 @@ async function startGame(forceReset = false) {
         if (isMobile()) setSidebarCollapsed(true);   // show the board on phones
         updatePuzzleProgress();
         updateBestDisplay();
-
     } catch (err) {
         console.error(err);
         setCacheStatus("");
         alert(`Satellite uplink failed: ${err.message}\nCheck your connection and try again.`);
         updateStartBtn();
     }
+}
+
+// Saved board for the current place + grid, or null if missing/corrupt/mismatched.
+function loadSession() {
+    try {
+        const s = JSON.parse(localStorage.getItem(KEY_SESSION(gridSize)));
+        return s?.positions?.length === gridSize * gridSize ? s : null;
+    } catch { return null; }
+}
+
+// Fresh gridSize × gridSize set of pieces, each showing its slice of the map.
+function buildBoard(blobUrl) {
+    boardRect = null;
+    EL.ghost  = Object.assign(document.createElement("div"), { className: "ghost-cell" });
+    EL.puzzleBoard.replaceChildren(EL.ghost);
+
+    const pct = 100 / gridSize;
+    pieces = Array.from({ length: gridSize * gridSize }, (_, i) => {
+        const cx = i % gridSize, cy = Math.floor(i / gridSize);
+        const el = document.createElement("div");
+        el.className = "piece";
+        el.style.cssText =
+            `width:${pct}%;height:${pct}%;background-image:url(${blobUrl});` +
+            `background-size:${gridSize * 100}%;` +
+            `background-position:${cx / (gridSize - 1) * 100}% ${cy / (gridSize - 1) * 100}%;`;
+        const p = { el, cx, cy, currX: -1, currY: -1, isLocked: false };
+        el.addEventListener("pointerdown", e => onDragStart(e, p));
+        return p;
+    });
+    EL.puzzleBoard.append(...pieces.map(p => p.el));
 }
 
 // ── SHUFFLE ───────────────────────────────────────────────────
@@ -811,123 +643,59 @@ function checkLock(p) {
 
 // ── GHOST SNAP ────────────────────────────────────────────────
 function showGhost(gx, gy) {
-    const ghost = document.getElementById("ghostCell");
-    if (!ghost) return;
     const pct = 100 / gridSize;
-    ghost.style.left   = `${gx * pct}%`;
-    ghost.style.top    = `${gy * pct}%`;
-    ghost.style.width  = `${pct}%`;
-    ghost.style.height = `${pct}%`;
-    ghost.classList.add("active");
+    Object.assign(EL.ghost.style, {
+        left: `${gx * pct}%`, top: `${gy * pct}%`, width: `${pct}%`, height: `${pct}%`,
+    });
+    EL.ghost.classList.add("active");
 }
 
-function hideGhost() {
-    document.getElementById("ghostCell")?.classList.remove("active");
-}
-
-// ── MOUSE DRAG ────────────────────────────────────────────────
+// ── DRAG (Pointer Events: mouse, touch and pen through one path) ─────
 function onDragStart(e, p) {
-    if (p.isLocked) return;
+    if (p.isLocked || draggedPiece || !e.isPrimary) return;
     e.preventDefault();
     draggedPiece = p;
+    p.el.setPointerCapture(e.pointerId);   // keep receiving moves even off the piece
     p.el.classList.add("dragging");
     p.el.style.willChange = "left, top";
 
     boardRect = EL.puzzleBoard.getBoundingClientRect();
-    dragOffX  = e.clientX - p.el.getBoundingClientRect().left;
-    dragOffY  = e.clientY - p.el.getBoundingClientRect().top;
+    const r   = p.el.getBoundingClientRect();
+    dragOffX  = e.clientX - r.left;
+    dragOffY  = e.clientY - r.top;
 
-    document.addEventListener("mousemove", onMouseDrag);
-    document.addEventListener("mouseup",   onMouseDragEnd);
+    p.el.addEventListener("pointermove",   onDragMove);
+    p.el.addEventListener("pointerup",     onDragEnd);
+    p.el.addEventListener("pointercancel", onDragEnd);
 }
 
-function onMouseDrag(e) {
-    if (!draggedPiece) return;
+// Pointer position → top-left of the dragged piece, in board pixels
+function dragPos(e) {
     const b = getBoardRect();
-    draggedPiece.el.style.left = `${e.clientX - b.left - dragOffX}px`;
-    draggedPiece.el.style.top  = `${e.clientY - b.top  - dragOffY}px`;
-    const pSize = b.width / gridSize;
-    showGhost(
-        clampGrid(Math.round((e.clientX - b.left - dragOffX) / pSize)),
-        clampGrid(Math.round((e.clientY - b.top  - dragOffY) / pSize))
-    );
+    return { x: e.clientX - b.left - dragOffX, y: e.clientY - b.top - dragOffY, cell: b.width / gridSize };
 }
 
-function onMouseDragEnd(e) {
-    document.removeEventListener("mousemove", onMouseDrag);
-    document.removeEventListener("mouseup",   onMouseDragEnd);
-    if (!draggedPiece) return;
-    const b = getBoardRect(), pSize = b.width / gridSize;
-    commitDrop(
-        clampGrid(Math.round((e.clientX - b.left - dragOffX) / pSize)),
-        clampGrid(Math.round((e.clientY - b.top  - dragOffY) / pSize))
-    );
+const toCell = (px, cell) => Math.max(0, Math.min(gridSize - 1, Math.round(px / cell)));
+
+function onDragMove(e) {
+    const { x, y, cell } = dragPos(e);
+    draggedPiece.el.style.left = `${x}px`;
+    draggedPiece.el.style.top  = `${y}px`;
+    showGhost(toCell(x, cell), toCell(y, cell));
 }
 
-// ── TOUCH DRAG ────────────────────────────────────────────────
-function onTouchStart(e, p) {
-    if (p.isLocked) return;
-    e.preventDefault();
-    draggedPiece = p;
-    p.el.classList.add("dragging");
-    p.el.style.willChange = "left, top";
-
-    boardRect = EL.puzzleBoard.getBoundingClientRect();
-    const touch = e.touches[0];
-    dragOffX   = touch.clientX - p.el.getBoundingClientRect().left;
-    dragOffY   = touch.clientY - p.el.getBoundingClientRect().top;
-    lastTouchX = touch.clientX;
-    lastTouchY = touch.clientY;
-
-    document.addEventListener("touchmove",   onTouchDrag,    { passive: false });
-    document.addEventListener("touchend",    onTouchDragEnd, { passive: false });
-    document.addEventListener("touchcancel", onTouchCancel,  { passive: false });
-}
-
-function onTouchDrag(e) {
-    if (!draggedPiece) return;
-    e.preventDefault();
-    const touch = e.touches[0];
-    lastTouchX  = touch.clientX;
-    lastTouchY  = touch.clientY;
-    const b     = getBoardRect();
-    draggedPiece.el.style.left = `${touch.clientX - b.left - dragOffX}px`;
-    draggedPiece.el.style.top  = `${touch.clientY - b.top  - dragOffY}px`;
-    const pSize = b.width / gridSize;
-    showGhost(
-        clampGrid(Math.round((touch.clientX - b.left - dragOffX) / pSize)),
-        clampGrid(Math.round((touch.clientY - b.top  - dragOffY) / pSize))
-    );
-}
-
-function onTouchDragEnd(e) {
-    document.removeEventListener("touchmove",   onTouchDrag);
-    document.removeEventListener("touchend",    onTouchDragEnd);
-    document.removeEventListener("touchcancel", onTouchCancel);
-    if (!draggedPiece) return;
-    const touch = e.changedTouches[0];
-    const b = getBoardRect(), pSize = b.width / gridSize;
-    commitDrop(
-        clampGrid(Math.round((touch.clientX - b.left - dragOffX) / pSize)),
-        clampGrid(Math.round((touch.clientY - b.top  - dragOffY) / pSize))
-    );
-}
-
-function onTouchCancel() {
-    document.removeEventListener("touchmove",   onTouchDrag);
-    document.removeEventListener("touchend",    onTouchDragEnd);
-    document.removeEventListener("touchcancel", onTouchCancel);
-    if (!draggedPiece) return;
-    const b = getBoardRect(), pSize = b.width / gridSize;
-    commitDrop(
-        clampGrid(Math.round((lastTouchX - b.left - dragOffX) / pSize)),
-        clampGrid(Math.round((lastTouchY - b.top  - dragOffY) / pSize))
-    );
+function onDragEnd(e) {
+    const el = draggedPiece.el;
+    el.removeEventListener("pointermove",   onDragMove);
+    el.removeEventListener("pointerup",     onDragEnd);
+    el.removeEventListener("pointercancel", onDragEnd);
+    const { x, y, cell } = dragPos(e);
+    commitDrop(toCell(x, cell), toCell(y, cell));
 }
 
 // ── SHARED DROP LOGIC ─────────────────────────────────────────
 function commitDrop(gx, gy) {
-    hideGhost();
+    EL.ghost.classList.remove("active");
     draggedPiece.el.classList.remove("dragging");
     draggedPiece.el.style.willChange = "";
 
@@ -935,16 +703,14 @@ function commitDrop(gx, gy) {
     const oldY   = draggedPiece.currY;
     const target = pieces.find(p => p.currX === gx && p.currY === gy && p !== draggedPiece);
 
-    if (target?.isLocked) {
-        placePiece(draggedPiece, oldX, oldY);
-    } else if (gx !== oldX || gy !== oldY) {
+    if (target?.isLocked || (gx === oldX && gy === oldY)) {
+        placePiece(draggedPiece, oldX, oldY);   // snap back
+    } else {
         moveCount++;
         EL.movesValue.textContent = moveCount;
         if (target) { placePiece(target, oldX, oldY); checkLock(target); }
         placePiece(draggedPiece, gx, gy);
         checkLock(draggedPiece);
-    } else {
-        placePiece(draggedPiece, oldX, oldY);
     }
 
     draggedPiece = null;
@@ -953,11 +719,11 @@ function commitDrop(gx, gy) {
     if (lockedCount === pieces.length) showWin();
 }
 
-function clampGrid(v) { return Math.max(0, Math.min(gridSize - 1, v)); }
-
 // ── WIN ───────────────────────────────────────────────────────
 function showWin() {
+    const id = gameId;
     setTimeout(() => {
+        if (id !== gameId) return;   // player reset/started another board during the delay
         clearSession();
         markSolved(currentRegion, currentArea, currentCity, gridSize);
         updateAreaProgress();
