@@ -192,7 +192,7 @@ input[type="range"]::-webkit-slider-thumb {
 
 input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
 
-/* FIX #15: Firefox slider thumb */
+/* Firefox slider thumb */
 input[type="range"]::-moz-range-thumb {
     width: 18px;
     height: 18px;
@@ -461,7 +461,7 @@ input[type="range"]::-moz-range-track {
         box-shadow 0.15s ease,
         outline 0.15s ease;
     z-index: 1;
-    /* FIX #14: will-change removed from base rule — applied via JS only during active drag */
+    /* will-change is set by JS only while dragging */
 }
 
 .piece:hover:not(.locked) {
@@ -512,7 +512,7 @@ input[type="range"]::-moz-range-track {
 }
 
 /* ── Ghost Snap Cell ── */
-/* FIX #10: opacity-based show/hide — .hidden uses display:none which kills transitions */
+/* opacity-based show/hide so it can fade (display:none can't transition) */
 .ghost-cell {
     position: absolute;
     border: 2px dashed var(--accent);
@@ -528,8 +528,7 @@ input[type="range"]::-moz-range-track {
 .ghost-cell.active { opacity: 1; }
 
 /* ── Win Overlay ── */
-/* FIX #6: animation tied to .animating class, not the element itself.
-   This allows the animation to replay each time the overlay appears. */
+/* Animation keyed to .animating so it replays each time the overlay opens */
 .win-overlay {
     position: absolute;
     inset: 0;
