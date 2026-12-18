@@ -633,6 +633,23 @@ input[type="range"]::-moz-range-track {
     animation: pulseBest 1.5s ease infinite;
 }
 
+/* Quiet secondary action under the primary button */
+.link-btn {
+    display: block;
+    margin: 0.75rem auto 0;
+    padding: 0.25rem 0.5rem;
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.75rem;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.link-btn:hover { color: var(--accent); }
+
 @keyframes pulseBest {
     0%, 100% { opacity: 1; }
     50%       { opacity: 0.6; }

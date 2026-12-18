@@ -333,6 +333,7 @@ document.addEventListener("DOMContentLoaded", () => {
         sidebar:        document.getElementById("sidebar"),
         sidebarToggle:  document.getElementById("sidebarToggle"),
         nextCityBtn:    document.getElementById("nextCityBtn"),
+        chooseOwnBtn:   document.getElementById("chooseOwnBtn"),
         cacheStatus:    document.getElementById("cacheStatus"),
     });
 
@@ -419,7 +420,8 @@ function initDropdowns() {
 function initButtons() {
     // Same board already on screen → Reset; otherwise Start/Resume (keeps saved progress)
     EL.startBtn.onclick    = () => startGame(isBoardActive());
-    EL.nextCityBtn.onclick = nextCity;
+    EL.nextCityBtn.onclick  = nextCity;
+    EL.chooseOwnBtn.onclick = () => chooseOwn(EL.citySelect);
 }
 
 function isBoardActive() {
@@ -739,6 +741,11 @@ function showWin() {
             `${currentCity} — ${currentArea} (${gridSize}×${gridSize})`;
         EL.newBestBanner.classList.toggle("hidden", !isNewBest);
 
+        const next = findNextCity();
+        EL.nextCityBtn.dataset.city = next ?? "";
+        EL.nextCityBtn.textContent  = next ? `Next: ${next} →` : "🏆 Pick a new area →";
+        EL.chooseOwnBtn.classList.toggle("hidden", !next);   // the main button already does this
+
         EL.winOverlay.classList.remove("hidden", "animating");
         void EL.winOverlay.offsetWidth;
         EL.winOverlay.classList.add("animating");
@@ -748,17 +755,32 @@ function showWin() {
 }
 
 // ── NEXT CITY ─────────────────────────────────────────────────
-function nextCity() {
-    const cities       = GEO_DB[currentRegion]?.[currentArea] ?? [];
-    const nextUnsolved = cities.find(c => !solvedData[currentRegion]?.[currentArea]?.[c]);
-    if (nextUnsolved) {
-        currentCity = nextUnsolved;
-        EL.citySelect.value = currentCity;
-        saveUIState();
-        updateBestDisplay();
-        startGame(false);
-    } else {
-        EL.winOverlay.classList.add("hidden");
-        alert(`All cities in ${currentArea} cleared! Choose a new area.`);
+// First unsolved city after the current one in this area (wrapping), or null.
+function findNextCity() {
+    const cities = GEO_DB[currentRegion]?.[currentArea] ?? [];
+    const solved = solvedData[currentRegion]?.[currentArea] ?? {};
+    const start  = cities.indexOf(currentCity);
+    for (let k = 1; k <= cities.length; k++) {
+        const c = cities[(start + k) % cities.length];
+        if (!solved[c]) return c;
     }
+    return null;
+}
+
+function nextCity() {
+    const next = EL.nextCityBtn.dataset.city;
+    if (!next) return chooseOwn(EL.areaSelect);   // area cleared → pick a new one
+    currentCity = next;
+    EL.citySelect.value = next;
+    saveUIState();
+    updateBestDisplay();
+    startGame(false);
+}
+
+// Close the win screen, open the sidebar and drop the player into a picker.
+function chooseOwn(select) {
+    EL.winOverlay.classList.add("hidden");
+    setSidebarCollapsed(false);
+    select.focus();
+    try { select.showPicker(); } catch { /* not supported everywhere; focus is enough */ }
 }
