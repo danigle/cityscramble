@@ -43,6 +43,13 @@ jobs:
           fi
           printf 'window.SCRAMBLE_CONFIG = { GEOAPIFY_API_KEY: %s };\n' \
             "$(jq -Rn --arg k "$GEOAPIFY_API_KEY" '$k')" > config.js
+      - name: Cache-bust CSS/JS links
+        # Stamp asset URLs with the commit so browsers never mix a new
+        # index.html with a cached old style.css/script.js.
+        run: |
+          v="${GITHUB_SHA::7}"
+          sed -i -E "s#(href=\"style\.css|src=\"(config|script)\.js)\"#\1?v=${v}\"#g" index.html
+          grep -E 'style\.css|config\.js|script\.js' index.html
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
