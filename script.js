@@ -340,8 +340,7 @@ function getBest(city, gs) {
     return personalBests[BEST_KEY(city, gs)] ?? null;
 }
 
-function updateBest(city, gs, moves, countsMoves = true) {
-    if (!countsMoves) return false;
+function updateBest(city, gs, moves) {
     const key  = BEST_KEY(city, gs);
     const prev = personalBests[key];
     if (prev == null || moves < prev) {
@@ -428,7 +427,6 @@ document.addEventListener("DOMContentLoaded", () => {
         newBestBanner:  document.getElementById("newBestBanner"),
         sidebar:        document.getElementById("sidebar"),
         sidebarToggle:  document.getElementById("sidebarToggle"),
-        debugSolveBtn:  document.getElementById("debugSolveBtn"),
         nextCityBtn:    document.getElementById("nextCityBtn"),
         cacheStatus:    document.getElementById("cacheStatus"),
     });
@@ -510,9 +508,8 @@ function initDropdowns() {
 }
 
 function initButtons() {
-    EL.startBtn.onclick      = () => startGame(true);
-    EL.debugSolveBtn.onclick = autoSolve;
-    EL.nextCityBtn.onclick   = nextCity;
+    EL.startBtn.onclick   = () => startGame(true);
+    EL.nextCityBtn.onclick = nextCity;
 }
 
 function initResizeObserver() {
@@ -908,7 +905,7 @@ function commitDrop(gx, gy) {
 function clampGrid(v) { return Math.max(0, Math.min(gridSize - 1, v)); }
 
 // ── WIN ───────────────────────────────────────────────────────
-function showWin(isAutoSolve = false) {
+function showWin() {
     setTimeout(() => {
         clearSession();
         markSolved(currentRegion, currentArea, currentCity, gridSize);
@@ -916,7 +913,7 @@ function showWin(isAutoSolve = false) {
         populateCityDropdown();
         populateAreaDropdown();
 
-        const isNewBest = updateBest(currentCity, gridSize, moveCount, !isAutoSolve);
+        const isNewBest = updateBest(currentCity, gridSize, moveCount);
         const best      = getBest(currentCity, gridSize);
 
         EL.finalMoves.textContent     = moveCount;
@@ -931,16 +928,6 @@ function showWin(isAutoSolve = false) {
 
         updateBestDisplay();
     }, 400);
-}
-
-// ── AUTO-SOLVE ────────────────────────────────────────────────
-function autoSolve() {
-    if (!pieces.length) return;
-    lockedCount = 0;
-    pieces.forEach(p => { p.isLocked = false; });
-    pieces.forEach(p => { placePiece(p, p.cx, p.cy); lockPiece(p); });
-    updatePuzzleProgress();
-    showWin(true);
 }
 
 // ── NEXT CITY ─────────────────────────────────────────────────
