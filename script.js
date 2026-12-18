@@ -405,30 +405,6 @@ function restoreUIState() {
     } catch { /* corrupt — skip silently */ }
 }
 
-// ── EXPORT / IMPORT ──────────────────────────────────────────
-function exportProgress() {
-    const payload = JSON.stringify({ solved: solvedData, bests: personalBests }, null, 2);
-    const url     = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
-    Object.assign(document.createElement("a"), { href: url, download: "scramble_progress.json" }).click();
-    URL.revokeObjectURL(url);
-}
-
-function importProgress(file) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ({ target }) => {
-        try {
-            const { solved, bests } = JSON.parse(target.result);
-            if (solved) solvedData    = solved;
-            if (bests)  personalBests = bests;
-            saveAllProgress();
-            refreshDropdownUI();
-            alert("Progress imported successfully.");
-        } catch { alert("Import failed — invalid file."); }
-    };
-    reader.readAsText(file);
-}
-
 // ── INIT ─────────────────────────────────────────────────────
 document.addEventListener("DOMContentLoaded", () => {
     Object.assign(EL, {
@@ -452,8 +428,6 @@ document.addEventListener("DOMContentLoaded", () => {
         newBestBanner:  document.getElementById("newBestBanner"),
         sidebar:        document.getElementById("sidebar"),
         sidebarToggle:  document.getElementById("sidebarToggle"),
-        exportBtn:      document.getElementById("exportBtn"),
-        importFile:     document.getElementById("importFile"),
         debugSolveBtn:  document.getElementById("debugSolveBtn"),
         nextCityBtn:    document.getElementById("nextCityBtn"),
         cacheStatus:    document.getElementById("cacheStatus"),
@@ -464,7 +438,6 @@ document.addEventListener("DOMContentLoaded", () => {
     initSidebar();
     initDropdowns();
     initButtons();
-    initImportExport();
     initResizeObserver();
     restoreUIState();
 });
@@ -540,14 +513,6 @@ function initButtons() {
     EL.startBtn.onclick      = () => startGame(true);
     EL.debugSolveBtn.onclick = autoSolve;
     EL.nextCityBtn.onclick   = nextCity;
-}
-
-function initImportExport() {
-    EL.exportBtn.onclick = exportProgress;
-    EL.importFile.onchange = ({ target }) => {
-        importProgress(target.files[0]);
-        target.value = "";
-    };
 }
 
 function initResizeObserver() {
