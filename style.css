@@ -337,6 +337,26 @@ input[type="range"]::-moz-range-track {
     margin-top: 0.5rem;
 }
 
+/* ── Support Link ── */
+.support-link {
+    display: block;
+    margin-top: auto;
+    padding: 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text-dim);
+    font-size: 0.75rem;
+    text-align: center;
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+
+.support-link:hover {
+    border-color: var(--warn);
+    color: var(--warn);
+    background: rgba(245, 166, 35, 0.05);
+}
+
 /* ── Toggle Button ── */
 .toggle-btn {
     position: absolute;
