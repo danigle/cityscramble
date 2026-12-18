@@ -33,6 +33,16 @@ jobs:
         uses: actions/checkout@v4
       - name: Setup Pages
         uses: actions/configure-pages@v5
+      - name: Generate config.js from secret
+        env:
+          GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_API_KEY }}
+        run: |
+          if [ -z "$GEOAPIFY_API_KEY" ]; then
+            echo "::error::GEOAPIFY_API_KEY secret is not set"
+            exit 1
+          fi
+          printf 'window.SCRAMBLE_CONFIG = { GEOAPIFY_API_KEY: %s };\n' \
+            "$(jq -Rn --arg k "$GEOAPIFY_API_KEY" '$k')" > config.js
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
