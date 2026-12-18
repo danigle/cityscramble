@@ -407,8 +407,8 @@ input[type="range"]::-moz-range-track {
      * It equals the actual measured pixel width of .game-stage,
      * so this is always exact — no guesswork about sidebar width.
      */
-    /* 6.5rem = stage padding + room for the map credit under the board */
-    width: min(var(--stage-w, 60vw), calc(100dvh - 6.5rem));
+    /* 7.5rem = stage padding + room for the map credit under the board */
+    width: min(var(--stage-w, 60vw), calc(100dvh - 7.5rem));
     aspect-ratio: 1 / 1;
     position: relative;
     max-width: 1100px;
@@ -433,7 +433,7 @@ input[type="range"]::-moz-range-track {
    cropped off for a clean square, so the credit lives just under the board. */
 .map-attribution {
     position: absolute;
-    top: calc(100% + 0.6rem);
+    top: calc(100% + 0.9rem);
     right: 0.25rem;
     font-size: 0.7rem;
     line-height: 1;
@@ -666,7 +666,7 @@ input[type="range"]::-moz-range-track {
     }
 
     #gameWrapper {
-        width: min(var(--stage-w, 96vw), calc(100dvh - 5.5rem));
+        width: min(var(--stage-w, 96vw), calc(100dvh - 6.5rem));
     }
 
     /* Sidebar overlays the board on phones, so the toggle floats above it:
