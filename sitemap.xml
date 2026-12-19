@@ -4,4 +4,8 @@
     <loc>https://scramble.dackie.com/</loc>
     <changefreq>weekly</changefreq>
   </url>
+  <url>
+    <loc>https://scramble.dackie.com/privacy.html</loc>
+    <changefreq>yearly</changefreq>
+  </url>
 </urlset>
