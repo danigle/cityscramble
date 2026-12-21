@@ -46,6 +46,10 @@ let activeGame = null;
 
 const EL = {};
 
+// ── ANALYTICS ─────────────────────────────────────────────────
+// Umami custom events. No-op if the script is blocked or not loaded.
+const track = (name, data) => window.umami?.track(name, data);
+
 // ── STORAGE KEYS ─────────────────────────────────────────────
 const KEY_SOLVED  = "scramble_v2_solved";
 const KEY_BESTS   = "scramble_v2_bests";
@@ -421,7 +425,9 @@ function initButtons() {
     // Same board already on screen → Reset; otherwise Start/Resume (keeps saved progress)
     EL.startBtn.onclick    = () => startGame(isBoardActive());
     EL.nextCityBtn.onclick  = nextCity;
-    EL.chooseOwnBtn.onclick = () => chooseOwn(EL.citySelect);
+    EL.chooseOwnBtn.onclick = () => { track("choose-own"); chooseOwn(EL.citySelect); };
+    document.querySelector(".support-link")
+        ?.addEventListener("click", () => track("coffee-click"));   // doesn't block the link
 }
 
 function isBoardActive() {
@@ -557,6 +563,7 @@ async function startGame(forceReset = false) {
         }
 
         activeGame = `${placeKey()}|${gridSize}`;
+        track("puzzle-start", { city: currentCity, area: currentArea, grid: gridSize, resumed: !!session });
         updateStartBtn();
         if (isMobile()) setSidebarCollapsed(true);   // show the board on phones
         updatePuzzleProgress();
@@ -733,6 +740,7 @@ function showWin() {
         populateAreaDropdown();
 
         const isNewBest = updateBest(gridSize, moveCount);
+        track("puzzle-solve", { city: currentCity, area: currentArea, grid: gridSize, moves: moveCount, newBest: isNewBest });
         const best      = getBest(gridSize);
 
         EL.finalMoves.textContent     = moveCount;
@@ -769,6 +777,7 @@ function findNextCity() {
 
 function nextCity() {
     const next = EL.nextCityBtn.dataset.city;
+    track("next-city", { mode: next ? "next" : "new-area" });
     if (!next) return chooseOwn(EL.areaSelect);   // area cleared → pick a new one
     currentCity = next;
     EL.citySelect.value = next;
